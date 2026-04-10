@@ -8,3 +8,15 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Logs
+logs/
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+import/*
+exxport/*
