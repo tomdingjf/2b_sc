@@ -18,7 +18,7 @@ def safe_str(value) -> str:
         return ""
     result = str(value).strip()
     # 清理特殊标记
-    if result.upper() in ("INQUIRE", "INQUIRY", "N/A", "NULL", "NONE"):
+    if result.upper() in ("N/A", "NULL", "NONE"):
         return ""
     return result
 

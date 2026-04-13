@@ -65,7 +65,7 @@ class MBSSupplierParser(BaseSupplierParser):
         try:
             list_price = float(list_price_str)
         except (ValueError, TypeError):
-            return "0.00"
+            exit("Invalid list price")
 
         if list_price <= 2499:
             return "0.15"
@@ -81,7 +81,7 @@ class MBSSupplierParser(BaseSupplierParser):
         additional_discount = "0.00"
 
         for i in range(1, 21):
-            size_val = safe_str(row.get(f'size{i}', ''))
+            size_val = safe_str(row.get(f'size{i}', '1 Unit').replace("INQUIRE", "1 Unit"))
 
             # ELISA产品5x/10x包装额外折扣
             if ("5x" in size_val[:3] or "10x" in size_val[:3]) and "ELISA" in products_type.upper():
@@ -90,9 +90,7 @@ class MBSSupplierParser(BaseSupplierParser):
             if not size_val:
                 continue
 
-            list_price_str = safe_str(row.get(f'price{i}', ''))
-            if not list_price_str:
-                continue
+            list_price_str = safe_str(row.get(f'price{i}', '0').replace("INQUIRE", "0"))
 
             # 计算折扣
             discount = self.get_discount(list_price_str)
