@@ -1,10 +1,13 @@
 """数据模型定义 - 避免循环导入"""
 
 from dataclasses import dataclass, field
+from typing import Self
 
 
 @dataclass(slots=True, kw_only=True)
 class ScientificTemplateProduct:
+    """科学模板产品数据模型"""
+
     # 基本信息和价格
     parent: str = ""
     title: str = ""
@@ -14,6 +17,13 @@ class ScientificTemplateProduct:
     base_price_gp: str = ""
     supplier_list_price: str = ""
     cost_price: str = ""
+
+    def __post_init__(self):
+        """验证必填字段"""
+        if not self.parent or not self.parent.strip():
+            raise ValueError("必填字段 'parent' 不能为空")
+        if not self.title or not self.title.strip():
+            raise ValueError("必填字段 'title' 不能为空")
 
     # 供应商和物流
     supplier: str = ""
@@ -145,6 +155,97 @@ class Size:
     list_price: str = ""
     discount: str = ""
     transfer_price: str = ""
+
+    def __post_init__(self):
+        """验证必填字段"""
+        if not self.size or not self.size.strip():
+            raise ValueError("必填字段 'size' 不能为空")
+        if not self.list_price or not self.list_price.strip():
+            raise ValueError("必填字段 'list_price' 不能为空")
+
+    @classmethod
+    def clean_price(cls, price_data: str = ""):
+        return cls.clean_price(price_data.strip("$€£¥ "))
+
+    @classmethod
+    def from_product_data(
+            cls,
+            *,
+            size: str,
+            list_price: str,
+            discount: str | None = None,
+            transfer_price: str | None = None,
+    ) -> Self:
+        """
+        从产品数据创建 Size 对象
+        
+        Args:
+            size: 规格大小（必填）
+            list_price: 标价（必填，必须可转为浮点数）
+            discount: 折扣率（可选）
+            transfer_price: 转移价格（可选）
+        
+        Returns:
+            Size 对象
+        
+        Raises:
+            ValueError: 当 size 为空、list_price 为空或无法转换为浮点数时
+        """
+        # 验证必填字段
+        if not size or not size.strip():
+            raise ValueError("必填字段 'size' 不能为空")
+        if not list_price or not list_price.strip():
+            raise ValueError("必填字段 'list_price' 不能为空")
+
+        # 转换 list_price 为浮点数
+        try:
+            list_price_val = float(list_price.strip("$€£¥ "))
+        except (ValueError, TypeError):
+            raise ValueError(f"list_price '{list_price}' 无法转换为浮点数")
+
+        # 转换 discount 和 transfer_price（如果提供）
+        discount_val = None
+        transfer_price_val = None
+
+        if discount is not None and discount.strip():
+            try:
+                discount_val = float(discount)
+            except (ValueError, TypeError):
+                discount_val = None
+
+        if transfer_price is not None and transfer_price.strip():
+            try:
+                transfer_price_val = float(transfer_price.strip("$€£¥ "))
+            except (ValueError, TypeError):
+                transfer_price_val = None
+
+        # 计算逻辑：优先使用 transfer_price，其次使用 discount
+        final_discount = None
+        final_transfer_price = None
+
+        if transfer_price_val is not None:
+            # 有 transfer_price，优先使用
+            final_transfer_price = transfer_price_val
+            # 如果有 discount 也保留，否则根据 transfer_price 计算
+            if discount_val is not None:
+                final_discount = discount_val
+            else:
+                final_discount = round(1 - (transfer_price_val / list_price_val), 2) if list_price_val > 0 else 0
+        elif discount_val is not None:
+            # 只有 discount，用它计算 transfer_price
+            final_discount = discount_val
+            final_transfer_price = list_price_val * (1 - discount_val)
+        else:
+            # 两者都没有，默认为 0
+            final_discount = 0
+            final_transfer_price = list_price_val
+
+        return cls(
+            size=size.strip(),
+            list_price=str(list_price_val),
+            discount=str(final_discount),
+            transfer_price=str(round(final_transfer_price, 2)),
+        )
 
 
 @dataclass(slots=True, kw_only=True)

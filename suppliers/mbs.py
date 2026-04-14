@@ -1,10 +1,10 @@
 """MyBioSource (MBS) 供应商解析器"""
-
+from suppliers.base import SupplierRegistry
+from typing import Any
 import pandas as pd
 
 from suppliers.base import BaseSupplierParser
 from models import ScientificTemplateProduct, Size
-from utils import safe_str
 
 
 class MBSSupplierParser(BaseSupplierParser):
@@ -18,12 +18,28 @@ class MBSSupplierParser(BaseSupplierParser):
     def file_pattern(self) -> str:
         return "MBS*.csv"
 
-    def parse_product(self, row: pd.Series) -> ScientificTemplateProduct:
+    @staticmethod
+    def clean_value(value: Any) -> str:
+        """清洗单个值"""
+        if pd.isna(value):
+            return ""
+        result = str(value).strip()
+        if result.upper() in ("N/A", "NULL", "NONE"):
+            return ""
+        return result
+
+    def clean_row(self, row: dict[str, Any]) -> dict[str, str]:
+        """清洗整行数据"""
+        return {key: self.clean_value(value) for key, value in row.items()}
+
+    def parse_product(self, row: dict[str, Any]) -> ScientificTemplateProduct:
         """将MBS CSV行数据映射到ScientificTemplateProduct"""
+        cleaned_row = self.clean_row(row)
+
         return ScientificTemplateProduct(
             # 基本信息
-            parent=safe_str(row.get('catalog_number', '')),
-            title=safe_str(row.get('products_full_name', '')),
+            parent=cleaned_row['catalog_number'],
+            title=cleaned_row['products_full_name'],
 
             # 供应商和物流
             supplier=self.supplier_name,
@@ -33,26 +49,26 @@ class MBSSupplierParser(BaseSupplierParser):
             is_academic_price="1",
 
             # 产品名称
-            additional_names=safe_str(row.get('other_gene_names', '')),
+            additional_names=cleaned_row['other_gene_names'],
 
             # 克隆信息
-            clone=safe_str(row.get('clone', '')),
-            clonality=safe_str(row.get('clonality', '')),
+            clone=cleaned_row['clone'],
+            clonality=cleaned_row['clonality'],
 
             # 产品信息
-            concentration=safe_str(row.get('concentration', '')),
-            datasheet_url=safe_str(row.get('products_url', '')),
-            formulation=safe_str(row.get('Formulation', '')),
-            storage_conditions=safe_str(row.get('storage_stability', '')),
+            concentration=cleaned_row['concentration'],
+            datasheet_url=cleaned_row['products_url'],
+            # formulation=cleaned_row['Formulation'],
+            storage_conditions=cleaned_row['storage_stability'],
 
             # 宿主和反应性
-            host_full=safe_str(row.get('host', '')),
-            reactivities_full=safe_str(row.get('reactivity', '')),
+            host_full=cleaned_row['host'],
+            reactivities_full=cleaned_row['reactivity'],
 
             # 描述和数据库
-            long_description=safe_str(row.get('LongDescription', '')),
-            uniprot=safe_str(row.get('uniprot', '')),
-            synonyms=safe_str(row.get('synonyms', ''))
+            # long_description=cleaned_row['LongDescription'],
+            # uniprot=cleaned_row['uniprot'],
+            # synonyms=cleaned_row['synonyms']
         )
 
     def get_discount(self, list_price_str: str) -> str:
@@ -63,7 +79,7 @@ class MBSSupplierParser(BaseSupplierParser):
         - 价格 >= $5000: 折扣 5%
         """
         try:
-            list_price = float(list_price_str)
+            list_price = float(list_price_str.strip("$€£¥ "))
         except (ValueError, TypeError):
             exit("Invalid list price")
 
@@ -74,14 +90,15 @@ class MBSSupplierParser(BaseSupplierParser):
         else:
             return "0.05"
 
-    def parse_sizes(self, row: pd.Series) -> list[Size]:
+    def parse_product_sizes(self, row: dict[str, Any]) -> list[Size]:
         """从MBS行数据中提取所有有效的Size对象"""
+        cleaned = self.clean_row(row)
         sizes = []
-        products_type = safe_str(row.get('products_type', ''))
+        products_type = cleaned.get('products_type', '')
         additional_discount = "0.00"
 
         for i in range(1, 21):
-            size_val = safe_str(row.get(f'size{i}', '1 Unit').replace("INQUIRE", "1 Unit"))
+            size_val = cleaned.get(f'size{i}', '1 Unit').replace("INQUIRE", "1 Unit")
 
             # ELISA产品5x/10x包装额外折扣
             if ("5x" in size_val[:3] or "10x" in size_val[:3]) and "ELISA" in products_type.upper():
@@ -90,31 +107,24 @@ class MBSSupplierParser(BaseSupplierParser):
             if not size_val:
                 continue
 
-            list_price_str = safe_str(row.get(f'price{i}', '0').replace("INQUIRE", "0"))
+            list_price_str = cleaned.get(f'price{i}', '0').replace("INQUIRE", "0")
 
             # 计算折扣
             discount = self.get_discount(list_price_str)
             discount = str(round(float(discount) + float(additional_discount), 2))
 
-            # 计算转移价格
-            transfer_price_str = self.calculate_transfer_price(list_price_str, discount)
-
-            sizes.append(Size(
+            sizes.append(Size.from_product_data(
                 size=size_val,
                 list_price=list_price_str,
                 discount=discount,
-                transfer_price=transfer_price_str
             ))
-
         return sizes
 
-    def validate_row(self, row: pd.Series) -> bool:
+    def validate_row(self, row: dict[str, Any]) -> bool:
         """验证MBS数据行是否有效"""
-        catalog_number = safe_str(row.get('catalog_number', ''))
+        cleaned = self.clean_row(row)
+        catalog_number = cleaned['catalog_number']
         return bool(catalog_number)  # 必须有目录号
 
-
-# 自动注册到供应商注册中心
-from suppliers.base import SupplierRegistry
 
 SupplierRegistry.register(MBSSupplierParser())

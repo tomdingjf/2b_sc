@@ -100,17 +100,15 @@ def read_csv_files(import_path: str, supplier_name: str = None) -> Tuple[list[Sc
                 print(f"  ✓ 读取到 {row_count} 行数据")
 
                 for row in rows:
-                    # 将dict转换为Series以便兼容原有逻辑
-                    row_series = pd.Series(row)
-                    
+
                     # 验证数据行
-                    if not parser.validate_row(row_series):
+                    if not parser.validate_row(row):
                         pbar.update(1)
                         continue
                     
                     # 使用供应商解析器进行映射
-                    product = parser.parse_product(row_series)
-                    size_list = parser.parse_sizes(row_series)
+                    product = parser.parse_product(row)
+                    size_list = parser.parse_product_sizes(row)
                     
                     products.append(product)
                     

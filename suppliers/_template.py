@@ -10,11 +10,11 @@
 6. 运行: python main.py 或 python main.py YOUR_SUPPLIER_NAME
 """
 
+from typing import Any
 import pandas as pd
 
 from suppliers.base import BaseSupplierParser
 from models import ScientificTemplateProduct, Size
-from utils import safe_str
 
 
 class ABCSupplierParser(BaseSupplierParser):
@@ -30,22 +30,55 @@ class ABCSupplierParser(BaseSupplierParser):
         """文件名匹配模式，用于自动检测"""
         return "ABC*.csv"  # 匹配 ABC 开头的CSV文件
     
-    def parse_product(self, row: pd.Series) -> ScientificTemplateProduct:
+    @staticmethod
+    def clean_value(value: Any) -> str:
+        """
+        清洗单个值 - 可根据供应商需求自定义
+        
+        Args:
+            value: 原始值
+        
+        Returns:
+            清洗后的字符串
+        """
+        if pd.isna(value):
+            return ""
+        result = str(value).strip()
+        if result.upper() in ("N/A", "NULL", "NONE"):
+            return ""
+        return result
+    
+    def clean_row(self, row: dict[str, Any]) -> dict[str, str]:
+        """
+        清洗整行数据 - 可根据供应商需求自定义
+        
+        Args:
+            row: 原始数据字典
+        
+        Returns:
+            清洗后的数据字典
+        """
+        return {key: self.clean_value(value) for key, value in row.items()}
+    
+    def parse_product(self, row: dict[str, Any]) -> ScientificTemplateProduct:
         """
         将CSV行数据映射到产品对象
         
         Args:
-            row: CSV的一行数据（pandas Series）
+            row: CSV的一行数据（字典）
         
         Returns:
             ScientificTemplateProduct 对象
         
         TODO: 根据你的CSV字段修改映射逻辑
         """
+        # 先清洗数据
+        cleaned = self.clean_row(row)
+        
         return ScientificTemplateProduct(
             # 基本信息
-            parent=safe_str(row.get('product_id', '')),  # 修改为你的产品ID字段
-            title=safe_str(row.get('product_name', '')),  # 修改为你的产品名称字段
+            parent=cleaned.get('product_id', ''),  # 修改为你的产品ID字段
+            title=cleaned.get('product_name', ''),  # 修改为你的产品名称字段
             
             # 供应商和物流
             supplier=self.supplier_name,
@@ -53,8 +86,8 @@ class ABCSupplierParser(BaseSupplierParser):
             shipping="Standard",  # 根据实际情况修改
             
             # 根据实际CSV字段继续映射其他字段...
-            # additional_names=safe_str(row.get('your_field', '')),
-            # host_full=safe_str(row.get('your_field', '')),
+            # additional_names=cleaned.get('your_field', ''),
+            # host_full=cleaned.get('your_field', ''),
             # 等等...
         )
     
@@ -78,7 +111,7 @@ class ABCSupplierParser(BaseSupplierParser):
         # 示例：统一10%折扣
         return "0.10"
     
-    def parse_sizes(self, row: pd.Series) -> list[Size]:
+    def parse_product_sizes(self, row: dict[str, Any]) -> list[Size]:
         """
         从CSV行数据中提取所有规格
         
@@ -90,15 +123,17 @@ class ABCSupplierParser(BaseSupplierParser):
         
         TODO: 根据你的CSV结构调整规格解析逻辑
         """
+        # 先清洗数据
+        cleaned = self.clean_row(row)
         sizes = []
         
         # 示例：假设CSV中有 size1, price1, size2, price2 等字段
         for i in range(1, 21):  # 最多支持20个规格
-            size_val = safe_str(row.get(f'size{i}', ''))
+            size_val = cleaned.get(f'size{i}', '')
             if not size_val:
                 continue
             
-            list_price_str = safe_str(row.get(f'price{i}', ''))
+            list_price_str = cleaned.get(f'price{i}', '')
             if not list_price_str:
                 continue
             
@@ -115,7 +150,7 @@ class ABCSupplierParser(BaseSupplierParser):
         
         return sizes
     
-    def validate_row(self, row: pd.Series) -> bool:
+    def validate_row(self, row: dict[str, Any]) -> bool:
         """
         验证数据行是否有效
         
@@ -127,8 +162,11 @@ class ABCSupplierParser(BaseSupplierParser):
         
         TODO: 实现你的数据验证逻辑
         """
+        # 先清洗数据
+        cleaned = self.clean_row(row)
+        
         # 示例：必须有产品ID
-        product_id = safe_str(row.get('product_id', ''))
+        product_id = cleaned.get('product_id', '')
         return bool(product_id)
 
 
