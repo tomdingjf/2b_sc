@@ -79,7 +79,8 @@ class MBSSupplierParser(BaseSupplierParser):
         - 价格 >= $5000: 折扣 5%
         """
         try:
-            list_price = float(list_price_str.strip("$€£¥ "))
+            cleaned_price = Size.clean_price(list_price_str)
+            list_price = float(cleaned_price)
         except (ValueError, TypeError):
             exit("Invalid list price")
 
@@ -121,7 +122,7 @@ class MBSSupplierParser(BaseSupplierParser):
         return sizes
 
     def validate_row(self, row: dict[str, Any]) -> bool:
-        """验证MBS数据行是否有效"""
+        """验证MBS数据行是否有效,跳过无效行"""
         cleaned = self.clean_row(row)
         catalog_number = cleaned['catalog_number']
         return bool(catalog_number)  # 必须有目录号

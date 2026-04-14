@@ -18,13 +18,6 @@ class ScientificTemplateProduct:
     supplier_list_price: str = ""
     cost_price: str = ""
 
-    def __post_init__(self):
-        """验证必填字段"""
-        if not self.parent or not self.parent.strip():
-            raise ValueError("必填字段 'parent' 不能为空")
-        if not self.title or not self.title.strip():
-            raise ValueError("必填字段 'title' 不能为空")
-
     # 供应商和物流
     supplier: str = ""
     currency: str = ""
@@ -148,6 +141,13 @@ class ScientificTemplateProduct:
     amino_acid_details: str = ""
     delta_detail: str = ""
 
+    def __post_init__(self):
+        """验证必填字段"""
+        if not self.parent or not self.parent.strip():
+            raise ValueError("必填字段 'parent' 不能为空")
+        if not self.title or not self.title.strip():
+            raise ValueError("必填字段 'title' 不能为空")
+
 
 @dataclass(slots=True, kw_only=True)
 class Size:
@@ -163,9 +163,20 @@ class Size:
         if not self.list_price or not self.list_price.strip():
             raise ValueError("必填字段 'list_price' 不能为空")
 
-    @classmethod
-    def clean_price(cls, price_data: str = ""):
-        return cls.clean_price(price_data.strip("$€£¥ "))
+    @staticmethod
+    def clean_price(price_data: str) -> str:
+        """
+        清理价格字符串中的货币符号
+        
+        Args:
+            price_data: 原始价格字符串
+        
+        Returns:
+            清理后的价格字符串
+        """
+        if not price_data:
+            return ""
+        return price_data.strip("$€£¥ ")
 
     @classmethod
     def from_product_data(
@@ -199,7 +210,8 @@ class Size:
 
         # 转换 list_price 为浮点数
         try:
-            list_price_val = float(list_price.strip("$€£¥ "))
+            cleaned_price = Size.clean_price(list_price)
+            list_price_val = float(cleaned_price)
         except (ValueError, TypeError):
             raise ValueError(f"list_price '{list_price}' 无法转换为浮点数")
 
@@ -215,7 +227,8 @@ class Size:
 
         if transfer_price is not None and transfer_price.strip():
             try:
-                transfer_price_val = float(transfer_price.strip("$€£¥ "))
+                cleaned_transfer = Size.clean_price(transfer_price)
+                transfer_price_val = float(cleaned_transfer)
             except (ValueError, TypeError):
                 transfer_price_val = None
 
